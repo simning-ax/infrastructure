@@ -1,94 +1,69 @@
-version: "3.9"
-
 services:
-
-  traefik:
-    image: traefik:v3.0
-    command:
-      - "--api.dashboard=true"
-      - "--providers.file.directory=/etc/traefik/dynamic"
-      - "--providers.file.watch=true"
-      - "--entryPoints.web.address=:80"
-      - "--entryPoints.websecure.address=:443"
-      - "--certificatesResolvers.le.acme.httpChallenge=true"
-      - "--certificatesResolvers.le.acme.httpChallenge.entryPoint=web"
-      - "--certificatesResolvers.le.acme.storage=/acme.json"
-    ports:
-      - "80:80"
-      - "443:443"
-      - "8080:8080"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./traefik/traefik.yml:/etc/traefik/traefik.yml
-      - ./traefik/dynamic:/etc/traefik/dynamic
-      - ./traefik/acme.json:/acme.json
+  gateway-service:
+    image: ghcr.io/simning-ax/gateway-service:latest
+    restart: unless-stopped
+    env_file:
+      - .env
     networks:
-      - internal
-
-  gateway:
-    image: ghcr.io/simning.ax/gateway-service:latest
-    depends_on:
-      - auth
-      - time
-      - group
-    environment:
-      SERVICE_KEY: ${SERVICE_KEY}
-      AUTH_INTERNAL_URL: http://auth:8080
-      TIME_INTERNAL_URL: http://time:8080
-      GROUP_INTERNAL_URL: http://group:8080
+      - web
+      - simning-backend
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.gateway.rule=Host(`${API_HOST}`)"
-      - "traefik.http.routers.gateway.entrypoints=websecure"
-      - "traefik.http.routers.gateway.tls.certresolver=le"
-    networks:
-      - internal
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.simning-api.rule=Host(`api.simning.stage`)"
+      - "traefik.http.routers.simning-api.entrypoints=websecure"
+      - "traefik.http.routers.simning-api.tls=true"
+      - "traefik.http.services.simning-api.loadbalancer.server.port=8080"
 
-  auth:
-    image: ghcr.io/simning.ax/auth-service:latest
+  auth-service:
+    image: ghcr.io/simning-ax/auth-service:latest
+    restart: unless-stopped
+    networks:
+      - simning-backend
     environment:
-      DB_HOST: mariadb
-      DB_NAME: auth_db
+      DB_HOST: host.docker.internal
+      DB_PORT: ${DB_PORT}
       DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-    networks:
-      - internal
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${AUTH_DB_NAME}
 
-  time:
-    image: ghcr.io/simning.ax/time-service:latest
+      GROUP_SERVICE_URL: ${GROUP_SERVICE_URL}
+      TIME_SERVICE_URL: ${TIME_SERVICE_URL}
+
+  time-service:
+    image: ghcr.io/simning-ax/time-service:latest
+    restart: unless-stopped
+    networks:
+      - simning-backend
     environment:
-      DB_HOST: mariadb
-      DB_NAME: time_db
+      DB_HOST: host.docker.internal
+      DB_PORT: ${DB_PORT}
       DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-    networks:
-      - internal
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${TIME_DB_NAME}
 
-  group:
-    image: ghcr.io/simning.ax/group-service:latest
+      GROUP_SERVICE_URL: ${GROUP_SERVICE_URL}
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+
+  group-service:
+    image: ghcr.io/simning-ax/group-service:latest
+    restart: unless-stopped
+    networks:
+      - simning-backend
     environment:
-      DB_HOST: mariadb
-      DB_NAME: group_db
+      DB_HOST: host.docker.internal
+      DB_PORT: ${DB_PORT}
       DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-    networks:
-      - internal
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${GROUP_DB_NAME}
 
-  mariadb:
-    image: mariadb:10.11
-    command: --transaction-isolation=READ-COMMITTED --log-bin=mysql-bin --binlog-format=ROW
-    environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASS}
-    volumes:
-      - mariadb_data:/var/lib/mysql
-    networks:
-      - internal
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+      TIME_SERVICE_URL: ${TIME_SERVICE_URL}
 
 networks:
-  internal:
-    driver: bridge
+  web:
+    external: true
 
-volumes:
-  mariadb_data:
+  simning-backend:
+    driver: bridge
+    internal: true

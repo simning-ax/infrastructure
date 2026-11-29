@@ -14,7 +14,7 @@ Detta repository innehåller infrastruktur för hela mikrotjänstplattformen.
 
 ### 1. Kopiera .env
 ```bash
-cp .env.example .env
+cp ..env.example .env
 ```
 
 ### 2. Starta systemet
