@@ -29,6 +29,8 @@ services:
 
       GROUP_SERVICE_URL: ${GROUP_SERVICE_URL}
       TIME_SERVICE_URL: ${TIME_SERVICE_URL}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   time-service:
     image: ghcr.io/simning-ax/time-service:latest
@@ -44,6 +46,8 @@ services:
 
       GROUP_SERVICE_URL: ${GROUP_SERVICE_URL}
       AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   group-service:
     image: ghcr.io/simning-ax/group-service:latest
@@ -59,6 +63,8 @@ services:
 
       AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
       TIME_SERVICE_URL: ${TIME_SERVICE_URL}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 networks:
   web:
@@ -66,4 +72,3 @@ networks:
 
   simning-backend:
     driver: bridge
-    internal: true
